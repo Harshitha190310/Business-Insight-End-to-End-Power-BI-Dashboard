@@ -1,0 +1,161 @@
+// =====================================================================
+// Business Insight 360 - DAX measures
+// Create an empty table named "_Measures" (Home > Enter data > Load) and
+// add each measure below to it (Modeling > New measure).
+// Python reference implementation: pipeline/kpis.py
+// =====================================================================
+
+
+// ---------------------------------------------------------------- P&L
+
+Gross Sales = SUM ( fact_pl[gross_sales] )
+
+Pre-Invoice Deduction = SUM ( fact_pl[pre_invoice_deduction] )
+
+Net Invoice Sales = SUM ( fact_pl[net_invoice_sales] )
+
+Post-Invoice Deduction = SUM ( fact_pl[post_invoice_deduction] )
+
+Net Sales = SUM ( fact_pl[net_sales] )
+
+COGS = SUM ( fact_pl[cogs] )
+
+Gross Margin = [Net Sales] - [COGS]
+
+GM % = DIVIDE ( [Gross Margin], [Net Sales] )
+
+GM / Unit = DIVIDE ( [Gross Margin], [Units Sold] )
+
+Operational Expense = SUM ( fact_pl[operational_expense] )
+
+Ads & Promotions = SUM ( fact_pl[ads_promotions] )
+
+Net Profit = [Gross Margin] - [Operational Expense]
+
+Net Profit % = DIVIDE ( [Net Profit], [Net Sales] )
+
+Units Sold = SUM ( fact_pl[sold_quantity] )
+
+Active Customers = DISTINCTCOUNT ( fact_pl[customer_code] )
+
+
+// ---------------------------------------------------------------- Last year (LY)
+// dim_date is monthly, so LY is taken by fiscal year number. Filters on
+// fiscal_month_no / month_name / fiscal_quarter are kept, so these work on
+// monthly charts as well as on cards.
+
+Net Sales LY =
+VAR _fy = MAX ( dim_date[fiscal_year] )
+RETURN
+    CALCULATE (
+        [Net Sales],
+        REMOVEFILTERS ( dim_date[fiscal_year], dim_date[fy_label], dim_date[date] ),
+        dim_date[fiscal_year] = _fy - 1
+    )
+
+Gross Margin LY =
+VAR _fy = MAX ( dim_date[fiscal_year] )
+RETURN
+    CALCULATE (
+        [Gross Margin],
+        REMOVEFILTERS ( dim_date[fiscal_year], dim_date[fy_label], dim_date[date] ),
+        dim_date[fiscal_year] = _fy - 1
+    )
+
+Net Profit LY =
+VAR _fy = MAX ( dim_date[fiscal_year] )
+RETURN
+    CALCULATE (
+        [Net Profit],
+        REMOVEFILTERS ( dim_date[fiscal_year], dim_date[fy_label], dim_date[date] ),
+        dim_date[fiscal_year] = _fy - 1
+    )
+
+GM % LY =
+VAR _fy = MAX ( dim_date[fiscal_year] )
+RETURN
+    CALCULATE (
+        [GM %],
+        REMOVEFILTERS ( dim_date[fiscal_year], dim_date[fy_label], dim_date[date] ),
+        dim_date[fiscal_year] = _fy - 1
+    )
+
+Net Profit % LY =
+VAR _fy = MAX ( dim_date[fiscal_year] )
+RETURN
+    CALCULATE (
+        [Net Profit %],
+        REMOVEFILTERS ( dim_date[fiscal_year], dim_date[fy_label], dim_date[date] ),
+        dim_date[fiscal_year] = _fy - 1
+    )
+
+Net Sales vs LY % = DIVIDE ( [Net Sales] - [Net Sales LY], [Net Sales LY] )
+
+Gross Margin vs LY % = DIVIDE ( [Gross Margin] - [Gross Margin LY], [Gross Margin LY] )
+
+Net Profit vs LY % = DIVIDE ( [Net Profit] - [Net Profit LY], [Net Profit LY] )
+
+GM % vs LY (pts) = [GM %] - [GM % LY]
+
+Net Profit % vs LY (pts) = [Net Profit %] - [Net Profit % LY]
+
+
+// ---------------------------------------------------------------- Supply chain / forecast
+// net_error and abs_error are calculated per customer x product x month in
+// Power Query, so over- and under-forecasts do not cancel in ABS Error.
+
+Forecast Qty = SUM ( fact_forecast[forecast_quantity] )
+
+Actual Qty = SUM ( fact_forecast[sold_quantity] )
+
+Net Error = SUM ( fact_forecast[net_error] )
+
+Net Error % = DIVIDE ( [Net Error], [Forecast Qty] )
+
+ABS Error = SUM ( fact_forecast[abs_error] )
+
+ABS Error % = DIVIDE ( [ABS Error], [Forecast Qty] )
+
+Forecast Accuracy % =
+IF (
+    NOT ISBLANK ( [ABS Error %] ),
+    MAX ( 0, 1 - [ABS Error %] )
+)
+
+Forecast Accuracy % LY =
+VAR _fy = MAX ( dim_date[fiscal_year] )
+RETURN
+    CALCULATE (
+        [Forecast Accuracy %],
+        REMOVEFILTERS ( dim_date[fiscal_year], dim_date[fy_label], dim_date[date] ),
+        dim_date[fiscal_year] = _fy - 1
+    )
+
+Forecast Accuracy vs LY (pts) = [Forecast Accuracy %] - [Forecast Accuracy % LY]
+
+Risk =
+IF (
+    NOT ISBLANK ( [Net Error] ),
+    IF ( [Net Error] > 0, "Excess Inventory", "Out of Stock" )
+)
+
+
+// ---------------------------------------------------------------- Formatting helpers
+
+Net Sales Label =
+VAR _v = [Net Sales]
+RETURN
+    SWITCH (
+        TRUE (),
+        ABS ( _v ) >= 1e9, FORMAT ( _v / 1e9, "$#,0.00" ) & "B",
+        ABS ( _v ) >= 1e6, FORMAT ( _v / 1e6, "$#,0.0" ) & "M",
+        ABS ( _v ) >= 1e3, FORMAT ( _v / 1e3, "$#,0" ) & "K",
+        FORMAT ( _v, "$#,0" )
+    )
+
+Change Arrow (Net Sales) =
+VAR _c = [Net Sales vs LY %]
+RETURN
+    IF ( NOT ISBLANK ( _c ), IF ( _c >= 0, "▲ ", "▼ " ) & FORMAT ( ABS ( _c ), "0.0%" ) & " vs LY" )
+
+KPI Color (Net Sales) = IF ( [Net Sales vs LY %] >= 0, "#006c10", "#b42324" )

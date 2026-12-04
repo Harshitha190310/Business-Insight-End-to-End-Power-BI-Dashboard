@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Generated data (recreate with: python run_pipeline.py)
+data/raw/
+data/processed/
+data/warehouse/
+
+# Power BI
+*.pbix
+.pbi/
+~$*.xlsx
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
