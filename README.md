@@ -177,3 +177,59 @@ https://drive.google.com/file/d/1g3fhxkLPzbAZ1rKGzTjDh3nICDmvQ2X6/view?usp=shari
 
 ## 👤 Author
 Shivansh Srivastava
+
+---
+
+## 📝 Note: How to Run and Check That It Works
+
+### 1. Set up (one time)
+```bash
+git clone https://github.com/Harshitha190310/Business-Insight-End-to-End-Power-BI-Dashboard.git
+cd Business-Insight-End-to-End-Power-BI-Dashboard
+python -m venv .venv
+.venv\Scripts\activate            # Windows  (macOS/Linux: source .venv/bin/activate)
+pip install -r requirements.txt
+```
+
+### 2. Run the pipeline
+```bash
+python run_pipeline.py
+```
+
+### 3. Check that it worked
+| Check | What you should see |
+|---|---|
+| Console output | Five steps (`1/5` … `5/5`) and **`Pipeline finished.`** at the end, with no error |
+| Row counts (step 1) | `fact_sales_monthly 1,402,401 rows` and `fact_forecast_monthly 1,402,401 rows` |
+| KPI table (step 3) | FY2022: Net Sales **1,562.3M**, GM % **33.5%**, Net Profit % **17.4%**, Forecast Accuracy **77.4%** |
+| Files created | `data/raw/excel/`, `data/raw/sql_export/`, `data/processed/`, `data/warehouse/bi360.sqlite` |
+| Images | `homepage.png`, `finance.png`, `sales.png`, `marketing.png`, `supplychain.png` updated in the project folder |
+
+The data is generated with a fixed seed, so these numbers are the same on every computer.
+
+### 4. Run the automated tests
+```bash
+pytest
+```
+Expected result: **`36 passed`**. Any `failed` or `error` line means something is wrong.
+
+### 5. Check the SQL layer (optional)
+Open `data/warehouse/bi360.sqlite` in DB Browser for SQLite (free) and run:
+```sql
+SELECT fiscal_year, ROUND(SUM(net_sales) / 1e6, 1) AS net_sales_mln
+FROM vw_pl GROUP BY fiscal_year;
+```
+Expected: FY2022 = **1562.3**. This matches the Python result.
+
+### 6. Check the Power BI report (optional)
+After building the report with [docs/BUILD_POWERBI_REPORT.md](docs/BUILD_POWERBI_REPORT.md), select **FY2022**
+with no other filters. The Home cards must show **$1.56B** Net Sales, **33.5%** GM, **17.4%** Net Profit
+and **77.4%** Forecast Accuracy. The same values are in `data/processed/kpi_by_fiscal_year.csv`.
+
+### Common problems
+| Problem | Fix |
+|---|---|
+| `ModuleNotFoundError: No module named 'pandas'` | Activate the virtual environment, then run `pip install -r requirements.txt` again |
+| `python` is not recognised | Install Python 3.10+ from python.org and tick **Add Python to PATH** |
+| You want a quicker test run | `python run_pipeline.py --pairs 2000` (small dataset, a few seconds; the numbers will be different) |
+| Power BI shows a file-not-found error | Set the `DataFolder` parameter to the full path of this project's `data` folder |
